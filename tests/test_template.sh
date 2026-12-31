@@ -47,6 +47,29 @@ for version in 18.0 19.0 20.0; do
       echo "ERROR: the function without type hints was not stopped" && exit 1
     fi
     grep -q 'ANN201' "$work/log"
+    rm sample/untyped.py
+    git add -A
+    # requirements.txt comes from the manifests of the installable modules
+    sed -i.bak 's/"depends": \["base"\],/"depends": ["base"],\
+    "external_dependencies": {"python": ["pyfiglet>=1.0"]},/' sample/__manifest__.py
+    rm sample/__manifest__.py.bak
+    git add -A
+    if pre-commit run --all-files >"$work/log"; then
+      echo "ERROR: the new requirements.txt did not stop the commit" && exit 1
+    fi
+    grep -qx 'pyfiglet>=1.0' requirements.txt
+    git add -A
+    pre-commit run --all-files
+    sed -i.bak 's/"installable": True/"installable": False/' sample/__manifest__.py
+    rm sample/__manifest__.py.bak
+    git add -A
+    pre-commit run --all-files >/dev/null || true
+    test ! -e requirements.txt
+    # A file written by hand is left alone while the manifests declare nothing
+    echo 'by-hand' >requirements.txt
+    git add -A
+    pre-commit run --all-files >/dev/null || true
+    grep -qx 'by-hand' requirements.txt
   )
 done
 
@@ -74,12 +97,14 @@ copier copy --defaults --quiet --vcs-ref "$last" "$work/versions" "$dst"
   cd "$dst"
   git init --quiet -b 19.0
   echo 'A note of the repository.' >>README.md
+  echo 'OCA/server-env' >>repos.txt
   git add -A
   commit first
   copier update --defaults --quiet --vcs-ref v999.0.0
   grep -q 'v999.0.0' .copier-answers.yml
   grep -q 'added-by-the-next-version' .gitignore
   grep -q 'A note of the repository.' README.md
+  grep -qx 'OCA/server-env' repos.txt
   if grep -rnE '^(<<<<<<<|>>>>>>>) ' . --exclude-dir=.git; then exit 1; fi
 )
 echo "OK template"

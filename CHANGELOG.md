@@ -13,6 +13,9 @@ Versions follow [SemVer](https://semver.org/). A published tag never moves.
   image and runs their tests. The CI runs it and it also works on the computer. It fails
   when a module cannot be installed.
 - mypy does not report a field or method that does not exist, and does not check
-  relations. Modules of other repositories are not fetched.
+  relations.
+- pre-commit writes `requirements.txt` from the `external_dependencies` of the manifests.
+- `repos.txt` lists the repositories whose modules are needed. The tests clone them, and
+  the ones they list, only to test. They must be public.
 - The generated `README.md` gives the `odoo-module` command with the values of the
   repository.

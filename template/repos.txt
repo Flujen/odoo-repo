@@ -1,0 +1,3 @@
+# Other repositories whose modules the modules here depend on, one per line:
+#   OCA/server-env
+# Their branch of the same Odoo version is used.

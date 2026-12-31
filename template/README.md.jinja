@@ -37,8 +37,23 @@ image and runs its tests. Needs Docker. The CI runs the same on every pull reque
 mypy knows the type of the plain fields, but not of relations, and it does not report a
 field or method that does not exist: only the tests do.
 
-Python dependencies go in a `requirements.txt` in the root. Modules of other repositories
-are not fetched.
+## Dependencies
+
+A module declares what it needs in its `__manifest__.py`, not where it comes from:
+
+```python
+"depends": ["sale", "server_environment"],
+"external_dependencies": {"python": ["pyfiglet>=1.0"]},
+```
+
+- **Python libraries:** use the name they have on PyPI; a version range is allowed. pre-commit
+  writes `requirements.txt` from the manifests: commit it and do not edit it.
+- **Modules of other repositories:** list the repository in `repos.txt`, as `owner/name`.
+  It must be public: a private repository may depend on a public one, never the reverse.
+  Its `{{ odoo_version }}` branch is used, and its own `repos.txt` is followed.
+
+The tests clone those repositories only to test: installing them in a server is the job of
+the environment.
 
 ## Update from the template
 

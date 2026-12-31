@@ -1,5 +1,8 @@
 _min_copier_version: "9.6"
 _subdirectory: template
+# The list belongs to the repository: updating does not touch it
+_skip_if_exists:
+  - repos.txt
 
 repo_name:
   type: str

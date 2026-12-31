@@ -25,11 +25,14 @@ Name the branch after the version you chose.
 | `.pre-commit-config.yaml`     | ruff, with type hints required, pylint-odoo    |
 | `.github/workflows/ci.yml`    | The same checks, and the tests                 |
 | `.github/test.sh`             | mypy, then the tests in Odoo, with Docker      |
+| `.github/requirements.py`     | Writes `requirements.txt` from the manifests   |
+| `repos.txt`                   | Repositories whose modules are needed          |
 | `.gitignore`                  |                                                |
 | `.copier-answers.yml`         | What `copier update` needs                     |
 
 Modules are created with [odoo-module](https://github.com/Flujen/odoo-module). It brings
-no environment: running Odoo is not the job of a module repository.
+no environment: running Odoo is not the job of a module repository. Modules and repository
+declare their dependencies; getting them onto a server belongs to the environment.
 
 ## Update a repository
 

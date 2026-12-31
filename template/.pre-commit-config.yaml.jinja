@@ -1,6 +1,14 @@
 # Each module keeps the answers of its own template, as Copier writes them
 exclude: (^|/)\.copier-answers\.yml$
 repos:
+  - repo: local
+    hooks:
+      - id: requirements
+        name: requirements.txt from the manifests
+        entry: python .github/requirements.py
+        language: python
+        always_run: true
+        pass_filenames: false
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.8
     hooks:
