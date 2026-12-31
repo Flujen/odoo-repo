@@ -1,0 +1,26 @@
+_min_copier_version: "9.6"
+_subdirectory: template
+
+repo_name:
+  type: str
+  help: Name of the repository
+  default: "{{ _copier_conf.dst_path | string | realpath | basename }}"
+  validator: >-
+    {% if not (repo_name | regex_search('^[A-Za-z0-9._-]+$')) %}
+    Use only letters, digits, dots, hyphens and underscores.
+    {% endif %}
+
+odoo_version:
+  type: str
+  help: Odoo version of this branch
+  choices: ["18.0", "19.0", "20.0"]
+  default: "19.0"
+
+org_name:
+  type: str
+  help: Author of the modules
+  default: Flujen
+  validator: >-
+    {% if not (org_name | trim) or org_name | regex_search('["\\\\]') %}
+    Write a name without double quotes or backslashes.
+    {% endif %}

@@ -1,0 +1,18 @@
+# Changelog
+
+Versions follow [SemVer](https://semver.org/). A published tag never moves.
+
+## v0.1.0 - 12-31-2026
+
+- First version. A generated repository holds its `README.md`, `.gitignore`, checks, CI
+  and Copier answers. It asks for the name, the Odoo version and the author.
+- pre-commit runs ruff and pylint-odoo. Type hints are required in every function (`Any`
+  is allowed). The answers file of each module is left out, and so is the pylint-odoo
+  warning about the `installable` key that `odoo-module` writes.
+- `.github/test.sh` checks the types with mypy, installs the modules in the official Odoo
+  image and runs their tests. The CI runs it and it also works on the computer. It fails
+  when a module cannot be installed.
+- mypy does not report a field or method that does not exist, and does not check
+  relations. Modules of other repositories are not fetched.
+- The generated `README.md` gives the `odoo-module` command with the values of the
+  repository.

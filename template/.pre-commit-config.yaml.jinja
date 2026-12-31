@@ -1,0 +1,28 @@
+# Each module keeps the answers of its own template, as Copier writes them
+exclude: (^|/)\.copier-answers\.yml$
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.8
+    hooks:
+      - id: ruff-check
+        args:
+          - --fix
+          # ANN asks for type hints; ANN401 would forbid Any, which relations are
+          - --select=E,F,B,ANN
+          - --ignore=ANN401
+          - --per-file-ignores=__init__.py:F401,__manifest__.py:B018
+      - id: ruff-format
+  - repo: https://github.com/OCA/pylint-odoo
+    rev: v10.0.11
+    hooks:
+      - id: pylint_odoo
+        args:
+          - --load-plugins=pylint_odoo
+          - --disable=all
+          - --enable=odoolint
+          # Optional to Odoo, and odoo-module writes "installable"
+          - --disable=manifest-superfluous-key
+          - --score=n
+          - --valid-odoo-versions={{ odoo_version }}
+          - {{ ('--manifest-required-authors=' ~ org_name) | tojson }}
+          - --license-allowed=LGPL-3,AGPL-3,OPL-1

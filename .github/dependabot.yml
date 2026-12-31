@@ -1,0 +1,10 @@
+version: 2
+
+updates:
+  # Actions used by the CI of this repository
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

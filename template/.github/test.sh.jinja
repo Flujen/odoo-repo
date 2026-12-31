@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Checks the types of every module of this repository, installs them in Odoo
+# {{ odoo_version }} and runs their tests.
+# The CI runs it, and it also works on your computer. Needs Docker.
+# Usage: bash .github/test.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+modules=""
+count=0
+for manifest in */__manifest__.py; do
+  [ -f "$manifest" ] || continue
+  modules+="${modules:+,}${manifest%/*}"
+  count=$((count + 1))
+done
+if [ "$count" = 0 ]; then
+  echo "No modules yet: nothing to test."
+  exit 0
+fi
+
+id="odoo-test-$$"
+cleanup() {
+  docker rm -f -v "$id" >/dev/null 2>&1 || true
+  docker network rm "$id" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+docker network create "$id" >/dev/null
+docker run -d --name "$id" --network "$id" --network-alias db \
+  -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres \
+  postgres:17 >/dev/null
+for _ in $(seq 60); do
+  docker exec "$id" pg_isready -h 127.0.0.1 -U odoo >/dev/null 2>&1 && break
+  sleep 1
+done
+
+# shortcut: modules of other repositories are not fetched; add them here when one is needed
+docker run --rm --network "$id" -v "$PWD:/mnt/extra-addons:ro" \
+  -e HOST=db -e USER=odoo -e PASSWORD=odoo -e MODULES="$modules" \
+  odoo:{{ odoo_version }} bash -c '
+    set -e
+    if [ -f /mnt/extra-addons/requirements.txt ]; then
+      pip3 install --user --break-system-packages -r /mnt/extra-addons/requirements.txt
+    fi
+    # Types, against the code of Odoo. attr-defined is off because a class that inherits
+    # a model does not get its fields. mypy goes apart so that Odoo does not load it.
+    pip3 install --quiet --target /tmp/mypy --break-system-packages mypy==2.5.0
+    mkdir /tmp/core
+    ln -s "$(python3 -c "import odoo; print(list(odoo.__path__)[0])")" /tmp/core/odoo
+    (cd /mnt/extra-addons && PYTHONPATH=/tmp/mypy MYPYPATH=/tmp/core python3 -m mypy \
+      --explicit-package-bases --follow-imports=silent --ignore-missing-imports \
+      --disable-error-code=attr-defined --exclude /migrations/ --cache-dir=/dev/null \
+      ${MODULES//,/ })
+    /entrypoint.sh odoo -d test -i "$MODULES" --test-enable \
+      --test-tags "/${MODULES//,/,/}" --stop-after-init
+  '
+
+# Odoo ends well when it skips a module it cannot install: count the installed ones
+installed="$(docker exec "$id" psql -U odoo -d test -tAc "select count(*)
+  from ir_module_module
+  where state = 'installed' and name = any(string_to_array('$modules', ','))")"
+if [ "$installed" != "$count" ]; then
+  echo "ERROR: $installed of $count modules were installed." >&2
+  exit 1
+fi
+echo "OK: $count modules installed and tested."
