@@ -2,6 +2,11 @@
 
 Versions follow [SemVer](https://semver.org/). A published tag never moves.
 
+## Unreleased
+
+- `examples/v0.1.0/mi-repo`: a repository made with the template, with two modules,
+  a module of another repository and a Python library.
+
 ## v0.1.0 - 12-31-2026
 
 - First version. A generated repository holds its `README.md`, `.gitignore`, checks, CI
