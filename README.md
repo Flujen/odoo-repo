@@ -54,3 +54,8 @@ tests/test_odoo.sh 19.0
 
 Copier uses the last tag. To publish a version: run the tests, write the change in
 [CHANGELOG.md](CHANGELOG.md), push the commit, wait for CI and only then create the tag.
+
+## License
+
+[MIT](LICENSE). It covers the template: what it generates is yours, under the license you
+choose, without this notice.

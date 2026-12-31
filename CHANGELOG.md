@@ -19,3 +19,5 @@ Versions follow [SemVer](https://semver.org/). A published tag never moves.
   the ones they list, only to test. They must be public.
 - The generated `README.md` gives the `odoo-module` command with the values of the
   repository.
+- The template is published under the MIT license. Its own CI tests the update from the
+  last tag.
