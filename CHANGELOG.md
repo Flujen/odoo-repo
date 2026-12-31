@@ -20,4 +20,4 @@ Versions follow [SemVer](https://semver.org/). A published tag never moves.
 - The generated `README.md` gives the `odoo-module` command with the values of the
   repository.
 - The template is published under the MIT license. Its own CI tests the update from the
-  last tag.
+  last tag, and its Odoo test works on 18.0.

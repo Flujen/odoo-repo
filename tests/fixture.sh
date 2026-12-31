@@ -21,6 +21,8 @@ from odoo.tests.common import TransactionCase
 
 class TestSample(TransactionCase):
     def test_installed(self) -> None:
-        self.assertEqual(self.env.ref("base.module_$(basename "$1")").state, "installed")
+        # 18.0 runs the test before marking the module as installed
+        state = self.env.ref("base.module_$(basename "$1")").state
+        self.assertIn(state, ("installed", "to install"))
 TEST
 }
