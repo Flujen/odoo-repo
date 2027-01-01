@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "copier>=9.6" pre-commit
-      - run: tests/test_template.sh
+      - run: tests/test_template.py
 
   odoo:
     runs-on: ubuntu-latest
@@ -37,5 +37,5 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install "copier>=9.6" pre-commit
-      - run: tests/test_odoo.sh ${{ matrix.version }}
+      - run: pip install "copier>=9.6"
+      - run: tests/test_odoo.py ${{ matrix.version }}

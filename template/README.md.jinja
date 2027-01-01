@@ -8,7 +8,7 @@ this branch is `{{ odoo_version }}`.
 Once per clone:
 
 ```bash
-pipx install pre-commit
+pipx install pre-commit && pipx install copier
 ```
 
 ```bash
@@ -16,6 +16,7 @@ pre-commit install
 ```
 
 From then on every commit runs ruff and pylint-odoo. Every function needs type hints.
+Creating modules needs Copier 9.8 or later.
 
 ## New module
 
@@ -27,12 +28,28 @@ copier copy -d odoo_version={{ odoo_version }} -d "org_name={{ org_name }}" gh:F
 
 ## Tests
 
+**Every module needs tests**, and nothing is merged if one fails.
+
 ```bash
-bash .github/test.sh
+python3 .github/test.py
 ```
 
 It checks the types with mypy, installs every module in the official `odoo:{{ odoo_version }}`
-image and runs its tests. Needs Docker. The CI runs the same on every pull request.
+image, with demo data, and runs its tests. Needs Docker and git. The CI runs the same on every
+pull request. The first time it builds an image with a browser, which takes a few minutes and
+5 GB of disk.
+
+It fails if:
+
+- A test fails, or a type is wrong.
+- A module ran no tests, or one was skipped: a skipped test proves nothing.
+- A module cannot be installed, or its demo data is wrong.
+- Odoo gives an error, or a warning that names a module.
+
+A module with `"installable": False` is not tested.
+
+Tests with a browser are normal Odoo tests: a class of `HttpCase` that uses `start_tour` or
+`browser_js`. JavaScript unit tests run only if one of those opens them.
 
 mypy knows the type of the plain fields, but not of relations, and it does not report a
 field or method that does not exist: only the tests do.

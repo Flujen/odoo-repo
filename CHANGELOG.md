@@ -4,6 +4,16 @@ Versions follow [SemVer](https://semver.org/). A published tag never moves.
 
 ## Unreleased
 
+- `.github/test.py` replaces `.github/test.sh`. `update` removes the old one.
+- The tests with a browser run: until now Odoo skipped them without failing. `.github/Dockerfile`
+  adds Chromium to the official image.
+- Every module needs tests: it fails when one ran none, or skipped any.
+- It also fails when Odoo gives an error, or a warning that names a module, such as a model
+  without access rights.
+- The demo data is installed in 19.0 and 20.0 too, and it fails when it is wrong.
+- A module with `"installable": False` is not tested, instead of making the run fail.
+- The README explains how to adopt an existing repository.
+- The template's own tests are written in Python instead of Bash.
 - `examples/v0.1.0/mi-repo`: a repository made with the template, with two modules,
   a module of another repository and a Python library.
 
