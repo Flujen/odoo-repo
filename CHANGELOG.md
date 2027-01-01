@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org/). A published tag never moves.
 
-## Unreleased
+## v0.2.0 - 01-01-2027
 
 - `.github/test.py` replaces `.github/test.sh`. `update` removes the old one.
 - The tests with a browser run: until now Odoo skipped them without failing. `.github/Dockerfile`
