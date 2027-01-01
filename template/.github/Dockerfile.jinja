@@ -1,9 +1,9 @@
-# Odoo with what the tests need and the official image does not bring: mypy and a browser.
-# Only for .github/test.py.
+# Odoo with what the tests need and the official image does not bring: mypy, pylint and a
+# browser. Only for .github/test.py.
 FROM odoo:{{ odoo_version }}
 USER root
 RUN pip3 install --no-cache-dir --break-system-packages websocket-client==1.9.2 \
-  && pip3 install --no-cache-dir --break-system-packages --target /opt/mypy mypy==2.5.0 \
+  && pip3 install --no-cache-dir --break-system-packages --target /opt/lint mypy==2.5.0 pylint==4.2.1 \
   && pip3 install --no-cache-dir --break-system-packages --target /opt/playwright playwright==1.66.1
 # Playwright only downloads Chromium, which Ubuntu does not package for containers
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers

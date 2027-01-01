@@ -11,6 +11,43 @@ import unittest
 from common import TEMPLATE, TemplateCase, add_module, commit, output, replace, run
 
 VERSIONS = ("18.0", "19.0", "20.0")
+PO = """# Translation of Odoo Server.
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\\n"
+
+#. module: sample
+#. odoo-python
+#: code:addons/sample/models/sample.py:0
+msgid "Hello %(name)s"
+msgstr "Hola %(name)s"
+"""
+DUPLICATE = """
+#. module: sample
+#: model:ir.model,name:sample.model_sample
+msgid "Hello %(name)s"
+msgstr "Buenas %(name)s"
+"""
+WRONG_FILES = {
+    "views/unused.xml": '<?xml version="1.0" encoding="utf-8"?>\n<odoo/>\n',
+    "views/wrong.xml": '<?xml version="1.0" encoding="utf-8"?>\n<odoo><record>\n',
+    "i18n/es_AR.po": PO + DUPLICATE,
+    "static/src/js/wrong.js": "export const wrong = missing + 1;\n",
+    "static/src/scss/wrong.scss": ".o_wrong { color: red;\n",
+    "static/description/index.html": "<div><p>Wrong</div>\n</b>\n",
+    "data/wrong.json": '{"a": \n',
+    "data/wrong.yml": "a: [1\n",
+    "conflict.txt": "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> other\n",
+    "wrong.py": 'eval("1")\n',
+}
+# With what Odoo defines: its globals and its SCSS functions
+GOOD_FILES = {
+    "views/good.xml": '<?xml version="1.0" encoding="utf-8" ?>\n<odoo>\n'
+                      '    <record model="res.partner" id="good" />\n</odoo>\n',
+    "i18n/es_AR.po": PO,
+    "static/src/js/good.js": "export const now = luxon.DateTime.now();\n",
+    "static/src/scss/good.scss": ".o_good {\n    font-size: o-to-rem(14px);\n}\n",
+    "static/description/index.html": "<p>Good</p>\n",
+}
 
 
 class TestTemplate(TemplateCase):
@@ -56,6 +93,42 @@ class TestTemplate(TemplateCase):
         module = add_module(repo, "sample", "19.0")
         (module / "untyped.py").write_text("def wrong():\n    return 1\n")
         self.assert_stopped(repo, "ANN201")
+
+    def test_pre_commit_stops_what_is_wrong_outside_python(self):
+        """All in one repository, to start pre-commit only once."""
+        repo = self.new_repo("repo", "19.0")
+        module = add_module(repo, "sample", "19.0")
+        for name, content in WRONG_FILES.items():
+            path = module / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        replace(module / "__manifest__.py", '"installable"',
+                '"data": ["views/wrong.xml"],\n    "installable"')
+        # The libraries of others are left as they are
+        library = module / "static/lib/other/other.js"
+        library.parent.mkdir(parents=True)
+        library.write_text("var a=1;b=c")
+
+        status, log = self.pre_commit(repo)
+        self.assertNotEqual(0, status)
+        for reason in ("file-not-used", "xml-syntax-error", "po-duplicate-message-definition",
+                       "'missing' is not defined", "wrong.scss: SyntaxError",
+                       "index.html: SyntaxError", "wrong.json: Failed to json decode",
+                       'in "sample/data/wrong.yml"',
+                       "conflict.txt:1: Merge conflict string", "S307"):
+            self.assertIn(reason, log)
+        self.assertEqual("var a=1;b=c", library.read_text())
+
+    def test_pre_commit_accepts_what_is_right_outside_python(self):
+        repo = self.new_repo("repo", "19.0")
+        module = add_module(repo, "sample", "19.0")
+        for name, content in GOOD_FILES.items():
+            path = module / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        replace(module / "__manifest__.py", '"installable"',
+                '"data": ["views/good.xml"],\n    "installable"')
+        self.assert_accepted(repo)
 
     def test_pre_commit_leaves_the_answers_of_a_module(self):
         repo = self.new_repo("repo", "19.0")

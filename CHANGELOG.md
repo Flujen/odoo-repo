@@ -2,6 +2,19 @@
 
 Versions follow [SemVer](https://semver.org/). A published tag never moves.
 
+## v0.3.0 - 01-01-2027
+
+- pre-commit also checks JavaScript with ESLint, and XML, CSV and translations with the hooks
+  of OCA. Prettier gives the format of Odoo to JavaScript, SCSS, XML, HTML, JSON and YAML.
+- General hooks: spaces, line endings, merge conflicts, and valid XML, JSON and YAML.
+- ruff also orders the imports, updates old syntax and stops `eval`. Its rules are in
+  `ruff.toml`, and the lines are of 100 columns. Updating reformats the modules.
+- `test.py` also runs four checks of `test_lint`, a module of Odoo: forgotten test files,
+  changed signatures, inverses without index and wrong JavaScript translations.
+- mypy no longer stops a typed method that calls `super()` of one that Odoo defines, nor the
+  relations in 18.0.
+- `examples/v0.2.0/mi-repo`: the same repository made with v0.2.0, with tests in both modules.
+
 ## v0.2.0 - 01-01-2027
 
 - `.github/test.py` replaces `.github/test.sh`. `update` removes the old one.

@@ -15,7 +15,18 @@ pipx install pre-commit && pipx install copier
 pre-commit install
 ```
 
-From then on every commit runs ruff and pylint-odoo. Every function needs type hints.
+From then on every commit checks:
+
+- **Python**: ruff and pylint-odoo. Every function needs type hints.
+- **JavaScript**: ESLint.
+- **Format** of JavaScript, SCSS, XML, HTML, JSON and YAML: Prettier, with the style of Odoo.
+- **XML, CSV, translations and the files of each module**: the hooks of OCA.
+- **Any file**: spaces, line endings and merge conflicts.
+
+Libraries of others go in `static/lib`, which nothing checks.
+
+Some problems are fixed on the spot: review the change, add it and commit again.
+
 Creating modules needs Copier 9.8 or later.
 
 ## New module
@@ -45,6 +56,10 @@ It fails if:
 - A module ran no tests, or one was skipped: a skipped test proves nothing.
 - A module cannot be installed, or its demo data is wrong.
 - Odoo gives an error, or a warning that names a module.
+- Its own checks find a fault in a module: a test file that nobody imports, a method that
+  changes the signature of the one it extends, a One2many whose inverse has no index, or a
+  JavaScript translation with `${}` inside.{% if odoo_version == "18.0" %} In 18.0 Odoo does not check the first nor the third, and
+  only the signature of the methods of every model.{% endif %}
 
 A module with `"installable": False` is not tested.
 
