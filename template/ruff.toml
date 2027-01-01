@@ -1,0 +1,26 @@
+# Python. The order of the imports is the one of Odoo
+target-version = "py310"
+line-length = 100
+
+[lint]
+select = [
+    "E", "W", "F", "B",
+    "ANN",  # type hints
+    "I",    # order of the imports
+    "UP",   # current syntax
+    "S307", # eval
+]
+ignore = [
+    "ANN401", # forbids Any, which relations are
+    "UP031",  # "%s" % value, which Odoo uses in translations
+]
+
+[lint.per-file-ignores]
+# The order of the imports of a module may matter
+"__init__.py" = ["F401", "I001"]
+"__manifest__.py" = ["B018"]
+
+[lint.isort]
+section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
+known-first-party = ["odoo"]
+known-local-folder = ["odoo.addons"]

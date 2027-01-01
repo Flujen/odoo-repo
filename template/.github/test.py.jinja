@@ -1,5 +1,5 @@
 """Checks the types of every module of this repository, installs them in Odoo
-{{ odoo_version }} and runs their tests, the ones with a browser too.
+{{ odoo_version }}, runs their tests, the ones with a browser too, and some checks of Odoo.
 
 The CI runs it, and it also works on your computer. Needs Docker and git. The
 repositories of repos.txt, all public, are cloned just for the test.
@@ -22,8 +22,14 @@ ODOO_VERSION = "{{ odoo_version }}"
 ROOT = Path(__file__).resolve().parent.parent
 REPOS_URL = os.environ.get("REPOS_URL", "https://github.com")
 
-# Runs inside the image. In mypy, attr-defined is off because a class that inherits a
-# model does not get its fields.
+# The checks of test_lint, a module of Odoo, that no other tool does. Only these: all of them
+# take minutes, and Odoo itself does not pass some. 18.0 has neither the first nor the last.
+LINT = ("TestTestHoles", "TestLintOverrideSignatures", "TestJsTranslations", "TestIndex")
+LINT_START = "Checks of test_lint:"
+
+# Runs inside the image. mypy does not see what a class inherits from a model: attr-defined
+# would report its fields, and misc every super() of its methods. var-annotated asks 18.0 for
+# the type of every relation.
 SCRIPT = """
 set -e
 for file in /mnt/extra-addons/requirements.txt /mnt/repos/*/requirements.txt; do
@@ -31,12 +37,17 @@ for file in /mnt/extra-addons/requirements.txt /mnt/repos/*/requirements.txt; do
 done
 mkdir /tmp/core
 ln -s "$(python3 -c 'import odoo; print(list(odoo.__path__)[0])')" /tmp/core/odoo
-(cd /mnt/extra-addons && PYTHONPATH=/opt/mypy MYPYPATH=/tmp/core python3 -m mypy \\
+(cd /mnt/extra-addons && PYTHONPATH=/opt/lint MYPYPATH=/tmp/core python3 -m mypy \\
   --explicit-package-bases --follow-imports=silent --ignore-missing-imports \\
-  --disable-error-code=attr-defined --exclude /migrations/ --cache-dir=/dev/null \\
+  --disable-error-code=attr-defined --disable-error-code=misc \\
+  --disable-error-code=var-annotated --exclude /migrations/ --cache-dir=/dev/null \\
   ${MODULES//,/ })
-exec /entrypoint.sh odoo --addons-path "$ADDONS" -d test -i "$MODULES" --test-enable \\
+/entrypoint.sh odoo --addons-path "$ADDONS" -d test -i "$MODULES" --test-enable \\
   --test-tags "/${MODULES//,/,/}" --stop-after-init "$@"
+echo "$LINT_START"
+# It also checks what the modules depend on, so only the log tells if the fault is here
+PYTHONPATH=/opt/lint /entrypoint.sh odoo --addons-path "$ADDONS" -d test -i test_lint \\
+  --test-tags "$LINT" --stop-after-init || true
 """
 
 
@@ -101,6 +112,8 @@ def run_odoo(name: str, modules: list[str], clones: list[Path]) -> tuple[int, st
         command += ["-e", variable]
     command += ["-e", f"MODULES={','.join(modules)}"]
     command += ["-e", f"ADDONS={','.join(addons)}"]
+    command += ["-e", f"LINT={','.join(f'/test_lint:{check}' for check in LINT)}"]
+    command += ["-e", f"LINT_START={LINT_START}"]
     command += [f"odoo-test:{ODOO_VERSION}", "bash", "-c", SCRIPT, "bash"]
     # 18.0 loads the demo data by default; later versions have to be asked
     if ODOO_VERSION != "18.0":
@@ -119,10 +132,39 @@ def run_odoo(name: str, modules: list[str], clones: list[Path]) -> tuple[int, st
     return process.returncode, "".join(log)
 
 
+def defined_here(field: str) -> bool:
+    """Whether a file of this repository adds "model.field"."""
+    model, _, name = field.rpartition(".")
+    for path in ROOT.glob("*/**/*.py"):
+        text = path.read_text(encoding="utf-8")
+        if re.search(rf"_(name|inherit)\s*=.*[\"']{re.escape(model)}[\"']", text) and (
+            re.search(rf"\b{name}\s*=\s*fields\.", text)
+        ):
+            return True
+    return False
+
+
+def find_lint_problems(log: str, modules: list[str]) -> list[str]:
+    """Only the ones of this repository, not of what its modules depend on."""
+    if not re.search(r"odoo\.tests\.stats: test_lint: [1-9]\d* tests", log):
+        return ["the checks of test_lint did not run"]
+    names = "|".join(modules)
+    ours = rf"/mnt/extra-addons/|`({names})/static/|FAIL: .*\(module='({names})'"
+    problems = []
+    for line in log.splitlines():
+        index = re.match(r"(\S+) \(inverse of (\S+)\)$", line)
+        if index and any(defined_here(field) for field in index.groups()):
+            problems.append(f"{index[1]} needs index=True: {index[2]} searches by it")
+        elif re.search(ours, line) and re.search(r" ERROR |^(- |AssertionError)", line):
+            problems.append(line)
+    return problems
+
+
 def find_problems(status: int, log: str, modules: list[str]) -> list[str]:
     """Odoo ends well in many cases that are not: the log tells."""
     if status:
         return [f"it ended with code {status}"]
+    log, _, lint_log = log.partition(f"\n{LINT_START}\n")
     names = "|".join(modules)
     # Wrong demo data, or a model without access rights, only give a WARNING
     problems = [
@@ -135,7 +177,7 @@ def find_problems(status: int, log: str, modules: list[str]) -> list[str]:
     for module in modules:
         if not re.search(rf"odoo\.tests\.stats: {module}: [1-9]\d* tests", log):
             problems.append(f"{module} ran no tests: every module needs them")
-    return problems
+    return problems + find_lint_problems(lint_log, modules)
 
 
 def main() -> str | None:

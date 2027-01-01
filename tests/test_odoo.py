@@ -6,6 +6,7 @@ Usage: tests/test_odoo.py 19.0
 """
 
 import os
+import shutil
 import sys
 import unittest
 
@@ -41,6 +42,34 @@ class NoAccess(models.Model):
 
     name = fields.Char()
 """
+EXTENDED_MODEL = """from odoo import models
+
+
+class Partner(models.Model):
+    _inherit = "res.partner"
+
+    def address_get(self, adr_pref: list[str] | None = None) -> dict[str, int]:
+        return super().address_get(adr_pref)
+"""
+# What test_lint finds: an inverse without index and a method with another signature
+LINT_MODEL = """from odoo import fields, models
+
+
+class Line(models.Model):
+    _name = "{name}.line"
+    _description = "Line"
+
+    partner_id = fields.Many2one("res.partner")
+
+
+class Partner(models.Model):
+    _inherit = "res.partner"
+
+    {name}_ids = fields.One2many("{name}.line", "partner_id")
+
+    def address_get(self) -> dict:
+        return super().address_get()
+"""
 
 
 def append(path, text):
@@ -70,9 +99,18 @@ class TestOdoo(TemplateCase):
         run("git", "init", "--quiet", "-b", VERSION, cwd=remote)
         return remote
 
+    def add_lint_faults(self, module):
+        (module / "__init__.py").write_text("from . import models\n")
+        (module / "models.py").write_text(LINT_MODEL.format(name=module.name))
+        (module / "tests/test_forgotten.py").write_text("")
+        (module / "static/src").mkdir(parents=True)
+        (module / "static/src/wrong.js").write_text("_t(`Hello ${name}`);\n")
+
     def test_accepts_a_good_repository(self):
         # "sample" needs a module of a repository that needs another one
         lib = self.remote("lib", "lib_dep")
+        # The faults of others are not stopped: they cannot be fixed here
+        self.add_lint_faults(lib / "lib_dep")
         # Already in the image, so nothing is downloaded
         (lib / "requirements.txt").write_text("python-stdnum\n")
         commit(lib)
@@ -83,6 +121,9 @@ class TestOdoo(TemplateCase):
         sample = self.add("sample", depends="base_dep")
 
         append(sample / "tests/__init__.py", "from . import test_browser\n")
+        # mypy does not know the method that it extends
+        (sample / "__init__.py").write_text("from . import models\n")
+        (sample / "models.py").write_text(EXTENDED_MODEL)
         (sample / "tests/test_browser.py").write_text(BROWSER_TEST)
         # Not installable: it must not be installed, nor counted as a problem
         old = self.add("old", depends="missing_module")
@@ -99,8 +140,7 @@ class TestOdoo(TemplateCase):
     def test_stops_what_odoo_lets_pass(self):
         """Odoo ends well in all of these. They go together to start it only once."""
         untested = self.add("untested")
-        for path in (untested / "tests").iterdir():
-            path.unlink()
+        shutil.rmtree(untested / "tests")
         append(self.add("skipped") / "tests/test_sample.py", SKIPPED_TEST)
         logs = self.add("logs_error") / "tests/test_sample.py"
         logs.write_text("import logging\n\n" + logs.read_text() + ERROR_TEST)
@@ -113,6 +153,7 @@ class TestOdoo(TemplateCase):
         no_access = self.add("no_access")
         (no_access / "__init__.py").write_text("from . import models\n")
         (no_access / "models.py").write_text(MODEL)
+        self.add_lint_faults(self.add("lint"))
 
         status, log = self.check()
         self.assertEqual(1, status, log[-6000:])
@@ -121,6 +162,10 @@ class TestOdoo(TemplateCase):
                     "something broke", "Module wrong_demo demo data"]
         if VERSION != "20.0":  # it no longer gives this warning
             expected.append("no access rules in module no_access")
+        expected.append("`lint/static/src/wrong.js`")
+        if VERSION != "18.0":  # its test_lint does not check them
+            expected += ["test_forgotten.py never imported", "lint.line.partner_id needs index",
+                         "(module='lint', model='res.partner', method='address_get')"]
         for text in expected:
             self.assertIn(text, problems)
 

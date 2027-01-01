@@ -32,9 +32,12 @@ Name the branch after the version you chose.
 | File                          | What it does                                   |
 | ----------------------------- | ---------------------------------------------- |
 | `README.md`                   | Setup, new modules and tests                   |
-| `.pre-commit-config.yaml`     | ruff, with type hints required, pylint-odoo    |
+| `.pre-commit-config.yaml`     | The checks of each commit                      |
+| `ruff.toml`                   | Rules for Python                               |
+| `eslint.config.cjs`           | Rules for JavaScript                           |
+| `prettier.config.cjs`         | Format of JavaScript, SCSS, XML, HTML and data |
 | `.github/workflows/ci.yml`    | The same checks, and the tests                 |
-| `.github/test.py`             | mypy, then the tests in Odoo, with Docker      |
+| `.github/test.py`             | mypy, the tests and Odoo's checks, with Docker |
 | `.github/Dockerfile`          | The image for the tests: Odoo and a browser    |
 | `.github/requirements.py`     | Writes `requirements.txt` from the manifests   |
 | `repos.txt`                   | Repositories whose modules are needed          |
@@ -57,6 +60,8 @@ It **replaces** the files in the table that already exist, except `repos.txt`; t
 not touched. Review it with `git diff` and recover what you want to keep. Delete by hand the
 configuration of other tools and the old workflows, and then run `pre-commit run --all-files`
 and `python3 .github/test.py` to see what the modules lack.
+
+The first run formats most files: commit that alone, so that the other changes can be reviewed.
 
 ## Update a repository
 
