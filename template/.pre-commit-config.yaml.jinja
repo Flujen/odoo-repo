@@ -24,6 +24,8 @@ repos:
     rev: v10.0.11
     hooks:
       - id: pylint_odoo
+        # Only the modules: the scripts of the repository are not Odoo code
+        exclude: ^\.github/
         args:
           - --load-plugins=pylint_odoo
           - --disable=all

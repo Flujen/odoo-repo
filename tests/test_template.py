@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Tests what the template promises without running Odoo: what it generates, what
+pre-commit accepts and stops, and the update. Needs copier, git and pre-commit.
+
+Usage: tests/test_template.py
+"""
+
+import sys
+import unittest
+
+from common import TEMPLATE, TemplateCase, add_module, commit, output, replace, run
+
+VERSIONS = ("18.0", "19.0", "20.0")
+
+
+class TestTemplate(TemplateCase):
+    def pre_commit(self, repo):
+        run("git", "add", "-A", cwd=repo)
+        return output("pre-commit", "run", "--all-files", cwd=repo)
+
+    def assert_accepted(self, repo):
+        status, log = self.pre_commit(repo)
+        self.assertEqual(0, status, log)
+
+    def assert_stopped(self, repo, reason):
+        status, log = self.pre_commit(repo)
+        self.assertNotEqual(0, status, f"not stopped: {reason}")
+        self.assertIn(reason, log)
+
+    def test_create_uses_the_answers(self):
+        for version in VERSIONS:
+            with self.subTest(version):
+                repo = self.new_repo(version, version, "-d", "org_name=Acme Corp")
+                self.assertIn(
+                    f'odoo_version={version} -d "org_name=Acme Corp" gh:Flujen/odoo-module',
+                    (repo / "README.md").read_text())
+                self.assertIn(f"FROM odoo:{version}\n",
+                              (repo / ".github/Dockerfile").read_text())
+                self.assert_accepted(repo)
+                add_module(repo, "sample", version, "Acme Corp")
+                self.assert_accepted(repo)
+
+    def test_without_modules_there_is_nothing_to_test(self):
+        """And it does not need Docker."""
+        repo = self.new_repo("repo", "19.0")
+        status, log = output(sys.executable, ".github/test.py", cwd=repo)
+        self.assertEqual((0, "No modules yet: nothing to test.\n"), (status, log))
+
+    def test_pre_commit_stops_another_author(self):
+        repo = self.new_repo("repo", "19.0")
+        add_module(repo, "sample", "19.0", "Someone")
+        self.assert_stopped(repo, "manifest-required-author")
+
+    def test_pre_commit_stops_missing_type_hints(self):
+        repo = self.new_repo("repo", "19.0")
+        module = add_module(repo, "sample", "19.0")
+        (module / "untyped.py").write_text("def wrong():\n    return 1\n")
+        self.assert_stopped(repo, "ANN201")
+
+    def test_pre_commit_leaves_the_answers_of_a_module(self):
+        repo = self.new_repo("repo", "19.0")
+        answers = add_module(repo, "sample", "19.0") / ".copier-answers.yml"
+        answers.write_text("_commit: v0.2.0\nodoo_version: '19.0'\n")
+        before = answers.read_text()
+        self.assert_accepted(repo)
+        self.assertEqual(before, answers.read_text())
+
+    def test_requirements_come_from_the_manifests(self):
+        repo = self.new_repo("repo", "19.0")
+        manifest = add_module(repo, "sample", "19.0") / "__manifest__.py"
+        requirements = repo / "requirements.txt"
+        replace(manifest, '"depends": ["base"],',
+                '"depends": ["base"],\n'
+                '    "external_dependencies": {"python": ["pyfiglet>=1.0"]},')
+        self.assert_stopped(repo, "requirements.txt changed")
+        self.assertIn("pyfiglet>=1.0", requirements.read_text().splitlines())
+        self.assert_accepted(repo)
+
+        # A module that is not installable needs nothing
+        replace(manifest, '"installable": True', '"installable": False')
+        self.pre_commit(repo)
+        self.assertFalse(requirements.exists())
+        # One written by hand is left alone while the manifests declare nothing
+        requirements.write_text("by-hand\n")
+        self.pre_commit(repo)
+        self.assertEqual("by-hand\n", requirements.read_text())
+
+    def test_update_keeps_the_changes_of_the_repository(self):
+        """From the last published version to the current content."""
+        last = run("git", "describe", "--tags", "--abbrev=0", cwd=TEMPLATE,
+                   capture_output=True, text=True).stdout.strip()
+        versions = self.work / "versions"
+        run("git", "clone", "--quiet", str(TEMPLATE), str(versions))
+        run("git", "rm", "-r", "--quiet", "template", "copier.yml", cwd=versions)
+        run("cp", "-R", f"{self.src}/template", f"{self.src}/copier.yml", str(versions))
+        with open(versions / "template/.gitignore", "a") as file:
+            file.write("added-by-the-next-version\n")
+        commit(versions)
+        run("git", "tag", "v999.0.0", cwd=versions)
+
+        repo = self.work / "repo"
+        run("copier", "copy", "--defaults", "--quiet", "--vcs-ref", last, str(versions),
+            str(repo))
+        run("git", "init", "--quiet", "-b", "19.0", cwd=repo)
+        for name, line in (("README.md", "A note."), ("repos.txt", "OCA/server-env")):
+            with open(repo / name, "a") as file:
+                file.write(f"{line}\n")
+        commit(repo)
+        run("copier", "update", "--defaults", "--quiet", cwd=repo)
+
+        for name, expected in ((".copier-answers.yml", "_commit: v999.0.0"),
+                               (".gitignore", "added-by-the-next-version"),
+                               ("README.md", "A note."), ("repos.txt", "OCA/server-env")):
+            self.assertIn(expected, (repo / name).read_text())
+        # What the template no longer brings is removed
+        self.assertEqual(
+            {path.name for path in (self.src / "template/.github").iterdir()},
+            {path.name + (".jinja" if path.name in ("test.py", "Dockerfile") else "")
+             for path in (repo / ".github").iterdir()})
+        status, log = output("git", "grep", "-nE", "^(<<<<<<<|>>>>>>>) ", cwd=repo)
+        self.assertEqual(1, status, log)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
