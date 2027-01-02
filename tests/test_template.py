@@ -5,6 +5,7 @@ pre-commit accepts and stops, and the update. Needs copier, git and pre-commit.
 Usage: tests/test_template.py
 """
 
+import re
 import sys
 import unittest
 
@@ -63,6 +64,14 @@ class TestTemplate(TemplateCase):
         status, log = self.pre_commit(repo)
         self.assertNotEqual(0, status, f"not stopped: {reason}")
         self.assertIn(reason, log)
+
+    def test_template_uses_the_actions_of_the_repository(self):
+        """Dependabot only updates the ones of the repository."""
+        own, generated = (set(re.findall(r"uses: (.+)", (TEMPLATE / path).read_text()))
+                          for path in (".github/workflows/ci.yml",
+                                       "template/.github/workflows/ci.yml.jinja"))
+        self.assertTrue(generated)
+        self.assertLessEqual(generated, own)
 
     def test_create_uses_the_answers(self):
         for version in VERSIONS:

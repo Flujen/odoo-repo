@@ -37,8 +37,8 @@ changelog.
 
 The versions are fixed in `template/.pre-commit-config.yaml.jinja` (the hooks) and
 `template/.github/Dockerfile.jinja` (mypy, pylint, Playwright and websocket-client). Dependabot only
-updates the actions of this repository; the ones of the template are changed by hand in
-`template/.github/workflows/ci.yml.jinja`.
+updates the actions of this repository: `test_template.py` fails until the same change is made by
+hand in `template/.github/workflows/ci.yml.jinja`.
 
 ## Publish a version
 
